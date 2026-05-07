@@ -57,15 +57,40 @@
             <p class="text-white/80 text-lg">多端口、多接口 HTTP 响应模拟服务</p>
         </header>
 
-        <button 
-            onclick="showAddPortModal()"
-            class="mb-6 bg-white text-primary-600 px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-2"
-        >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-            </svg>
-            添加端口
-        </button>
+        <div class="flex flex-wrap items-center gap-3 mb-6">
+            <button 
+                onclick="showAddPortModal()"
+                class="bg-white text-primary-600 px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-2"
+            >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                添加端口
+            </button>
+
+            <button 
+                onclick="exportConfig()"
+                class="bg-white text-emerald-600 px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-2"
+            >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                导出配置
+            </button>
+
+            <label class="bg-white text-amber-600 px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-2 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                </svg>
+                导入配置
+                <input type="file" id="importFile" accept=".json" class="hidden" onchange="importConfig(event)">
+            </label>
+        </div>
+
+        <div id="toast" class="fixed top-4 right-4 z-50 hidden">
+            <div id="toastContent" class="bg-emerald-500 text-white px-6 py-3 rounded-xl shadow-lg flex items-center gap-2">
+            </div>
+        </div>
 
         <div id="portsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             <div class="col-span-full text-center py-16">
@@ -397,6 +422,84 @@
                 发送请求
             `;
         }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastContent = document.getElementById('toastContent');
+            toastContent.className = type === 'success' 
+                ? 'bg-emerald-500 text-white px-6 py-3 rounded-xl shadow-lg flex items-center gap-2'
+                : 'bg-red-500 text-white px-6 py-3 rounded-xl shadow-lg flex items-center gap-2';
+            toastContent.innerHTML = `
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    ${type === 'success' 
+                        ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>'
+                        : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>'}
+                </svg>
+                ${message}
+            `;
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        async function exportConfig() {
+            try {
+                const response = await fetch(`${API_BASE}/export`, {
+                    method: 'POST'
+                });
+                
+                if (!response.ok) {
+                    throw new Error('导出失败');
+                }
+                
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'mock-server-config.json';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                showToast('配置导出成功');
+            } catch (error) {
+                showToast('导出失败: ' + error.message, 'error');
+            }
+        }
+
+        async function importConfig(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            try {
+                const text = await file.text();
+                const config = JSON.parse(text);
+                
+                const response = await fetch(`${API_BASE}/import`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(config)
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || '导入失败');
+                }
+                
+                const result = await response.json();
+                showToast(`导入成功: ${result.importedPorts} 个端口, ${result.importedRoutes} 个接口`);
+                await renderPorts();
+            } catch (error) {
+                showToast('导入失败: ' + error.message, 'error');
+            }
+            
+            event.target.value = '';
+        }
+
         const API_BASE = '/api';
 
         async function fetchPorts() {
