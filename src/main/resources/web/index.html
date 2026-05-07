@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mock Server - 多端口接口模拟</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .add-btn {
+            background: white;
+            color: #667eea;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        .add-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+        }
+
+        .add-btn i {
+            margin-right: 8px;
+        }
+
+        .ports-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+        }
+
+        .port-card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+
+        .port-card:hover {
+            transform: translateY(-4px);
+        }
+
+        .port-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .port-header h3 {
+            font-size: 1.25rem;
+            display: flex;
+            align-items: center;
+        }
+
+        .port-header h3 i {
+            margin-right: 8px;
+        }
+
+        .port-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .port-actions button {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 36px;
+            height: 36px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .port-actions button:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .routes-container {
+            padding: 16px;
+        }
+
+        .route-card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 12px;
+            border-left: 4px solid #667eea;
+            transition: all 0.3s ease;
+        }
+
+        .route-card:hover {
+            background: #e9ecef;
+        }
+
+        .route-card:last-child {
+            margin-bottom: 0;
+        }
+
+        .route-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .route-method {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .method-GET {
+            background: #28a745;
+            color: white;
+        }
+
+        .method-POST {
+            background: #007bff;
+            color: white;
+        }
+
+        .method-PUT {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .method-DELETE {
+            background: #dc3545;
+            color: white;
+        }
+
+        .route-path {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .route-status {
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .route-body {
+            background: white;
+            border-radius: 4px;
+            padding: 10px;
+            margin-top: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            color: #333;
+            max-height: 100px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+
+        .route-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        .route-actions button {
+            background: #667eea;
+            border: none;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .route-actions button:hover {
+            background: #5a6fd6;
+        }
+
+        .route-actions button.delete-btn {
+            background: #dc3545;
+        }
+
+        .route-actions button.delete-btn:hover {
+            background: #c82333;
+        }
+
+        .add-route-btn {
+            width: 100%;
+            background: #e9ecef;
+            border: 2px dashed #ced4da;
+            color: #6c757d;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .add-route-btn:hover {
+            background: #dee2e6;
+            border-color: #adb5bd;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            display: none;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .modal-header h2 {
+            font-size: 1.25rem;
+        }
+
+        .modal-close {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: background 0.3s ease;
+        }
+
+        .modal-close:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 6px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group textarea {
+            min-height: 100px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .headers-container {
+            margin-top: 10px;
+        }
+
+        .header-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .header-row input {
+            flex: 1;
+        }
+
+        .add-header-btn {
+            background: #667eea;
+            border: none;
+            color: white;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: background 0.3s ease;
+        }
+
+        .add-header-btn:hover {
+            background: #5a6fd6;
+        }
+
+        .remove-header-btn {
+            background: #dc3545;
+            border: none;
+            color: white;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .remove-header-btn:hover {
+            background: #c82333;
+        }
+
+        .modal-footer {
+            padding: 20px;
+            border-top: 1px solid #e9ecef;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .btn-cancel {
+            background: #e9ecef;
+            border: none;
+            color: #333;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background 0.3s ease;
+        }
+
+        .btn-cancel:hover {
+            background: #dee2e6;
+        }
+
+        .btn-save {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: transform 0.3s ease;
+        }
+
+        .btn-save:hover {
+            transform: translateY(-2px);
+        }
+
+        .empty-state {
+            text-align: center;
+            color: white;
+            padding: 60px 20px;
+        }
+
+        .empty-state i {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            opacity: 0.8;
+        }
+
+        .empty-state h2 {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+        }
+
+        .empty-state p {
+            font-size: 1rem;
+            opacity: 0.9;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .ports-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .route-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i>⚡</i> Mock Server</h1>
+            <p>多端口、多接口HTTP响应模拟服务</p>
+        </div>
+
+        <button class="add-btn" onclick="showAddPortModal()">
+            <i>+</i> 添加端口
+        </button>
+
+        <div class="ports-grid" id="portsGrid">
+            <div class="empty-state">
+                <i>🚀</i>
+                <h2>还没有任何端口</h2>
+                <p>点击上方按钮创建第一个端口，开始模拟HTTP响应</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="portModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="portModalTitle">添加端口</h2>
+                <button class="modal-close" onclick="closePortModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="portInput">端口号</label>
+                    <input type="number" id="portInput" min="1" max="65535" placeholder="例如: 8081">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closePortModal()">取消</button>
+                <button class="btn-save" onclick="savePort()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="routeModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="routeModalTitle">添加接口</h2>
+                <button class="modal-close" onclick="closeRouteModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="routePort">
+                <input type="hidden" id="routeId">
+                
+                <div class="form-group">
+                    <label for="routeMethod">请求方法</label>
+                    <select id="routeMethod">
+                        <option value="GET">GET</option>
+                        <option value="POST">POST</option>
+                        <option value="PUT">PUT</option>
+                        <option value="DELETE">DELETE</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="routePath">接口路径</label>
+                    <input type="text" id="routePath" placeholder="/api/users">
+                </div>
+
+                <div class="form-group">
+                    <label for="routeStatusCode">响应状态码</label>
+                    <input type="number" id="routeStatusCode" min="100" max="599" value="200">
+                </div>
+
+                <div class="form-group">
+                    <label>响应头</label>
+                    <div class="headers-container" id="headersContainer">
+                        <div class="header-row">
+                            <input type="text" class="header-key" placeholder="键名" value="Content-Type">
+                            <input type="text" class="header-value" placeholder="值" value="application/json">
+                            <button class="remove-header-btn" onclick="removeHeader(this)">×</button>
+                        </div>
+                    </div>
+                    <button class="add-header-btn" onclick="addHeaderRow()">+ 添加响应头</button>
+                </div>
+
+                <div class="form-group">
+                    <label for="routeBody">响应体</label>
+                    <textarea id="routeBody" placeholder="{\n  \"message\": \"Hello World\"\n}">{"message": "Hello World"}</textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closeRouteModal()">取消</button>
+                <button class="btn-save" onclick="saveRoute()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+
+        async function fetchPorts() {
+            const response = await fetch(`${API_BASE}/ports`);
+            return await response.json();
+        }
+
+        async function renderPorts() {
+            const ports = await fetchPorts();
+            const grid = document.getElementById('portsGrid');
+
+            if (ports.length === 0) {
+                grid.innerHTML = `
+                    <div class="empty-state">
+                        <i>🚀</i>
+                        <h2>还没有任何端口</h2>
+                        <p>点击上方按钮创建第一个端口，开始模拟HTTP响应</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = ports.map(port => `
+                <div class="port-card">
+                    <div class="port-header">
+                        <h3><i>🔌</i> 端口 ${port.port}</h3>
+                        <div class="port-actions">
+                            <button onclick="showAddRouteModal(${port.port})" title="添加接口">+</button>
+                            <button onclick="deletePort(${port.port})" title="删除端口">×</button>
+                        </div>
+                    </div>
+                    <div class="routes-container">
+                        ${port.routes.length === 0 ? `
+                            <button class="add-route-btn" onclick="showAddRouteModal(${port.port})">
+                                + 添加接口
+                            </button>
+                        ` : `
+                            ${port.routes.map(route => `
+                                <div class="route-card">
+                                    <div class="route-header">
+                                        <div style="display: flex; align-items: center; gap: 10px;">
+                                            <span class="route-method method-${route.method}">${route.method}</span>
+                                            <span class="route-path">${route.path}</span>
+                                        </div>
+                                        <span class="route-status">${route.statusCode}</span>
+                                    </div>
+                                    <div class="route-body">${escapeHtml(route.responseBody)}</div>
+                                    <div class="route-actions">
+                                        <button onclick="showEditRouteModal(${port.port}, '${route.id}')">编辑</button>
+                                        <button class="delete-btn" onclick="deleteRoute(${port.port}, '${route.id}')">删除</button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                            <button class="add-route-btn" onclick="showAddRouteModal(${port.port})">
+                                + 添加接口
+                            </button>
+                        `}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showAddPortModal() {
+            document.getElementById('portModalTitle').textContent = '添加端口';
+            document.getElementById('portInput').value = '';
+            document.getElementById('portModal').classList.add('show');
+        }
+
+        function closePortModal() {
+            document.getElementById('portModal').classList.remove('show');
+        }
+
+        async function savePort() {
+            const port = document.getElementById('portInput').value;
+            
+            if (!port || port < 1 || port > 65535) {
+                alert('请输入有效的端口号（1-65535）');
+                return;
+            }
+
+            const response = await fetch(`${API_BASE}/ports`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ port: parseInt(port) })
+            });
+
+            if (response.ok) {
+                closePortModal();
+                await renderPorts();
+            } else {
+                const error = await response.json();
+                alert(error.error || '创建端口失败');
+            }
+        }
+
+        async function deletePort(port) {
+            if (!confirm(`确定要删除端口 ${port} 吗？所有关联的接口都会被删除。`)) {
+                return;
+            }
+
+            const response = await fetch(`${API_BASE}/ports/${port}`, {
+                method: 'DELETE'
+            });
+
+            if (response.ok) {
+                await renderPorts();
+            } else {
+                alert('删除端口失败');
+            }
+        }
+
+        function showAddRouteModal(port) {
+            document.getElementById('routeModalTitle').textContent = '添加接口';
+            document.getElementById('routePort').value = port;
+            document.getElementById('routeId').value = '';
+            document.getElementById('routeMethod').value = 'GET';
+            document.getElementById('routePath').value = '';
+            document.getElementById('routeStatusCode').value = '200';
+            document.getElementById('routeBody').value = '{"message": "Hello World"}';
+            
+            const container = document.getElementById('headersContainer');
+            container.innerHTML = `
+                <div class="header-row">
+                    <input type="text" class="header-key" placeholder="键名" value="Content-Type">
+                    <input type="text" class="header-value" placeholder="值" value="application/json">
+                    <button class="remove-header-btn" onclick="removeHeader(this)">×</button>
+                </div>
+            `;
+            
+            document.getElementById('routeModal').classList.add('show');
+        }
+
+        async function showEditRouteModal(port, routeId) {
+            const response = await fetch(`${API_BASE}/ports/${port}/routes`);
+            const routes = await response.json();
+            const route = routes.find(r => r.id === routeId);
+
+            if (!route) {
+                alert('接口不存在');
+                return;
+            }
+
+            document.getElementById('routeModalTitle').textContent = '编辑接口';
+            document.getElementById('routePort').value = port;
+            document.getElementById('routeId').value = routeId;
+            document.getElementById('routeMethod').value = route.method;
+            document.getElementById('routePath').value = route.path;
+            document.getElementById('routeStatusCode').value = route.statusCode;
+            document.getElementById('routeBody').value = route.responseBody;
+
+            const container = document.getElementById('headersContainer');
+            container.innerHTML = '';
+            
+            const headers = route.headers || {};
+            if (Object.keys(headers).length === 0) {
+                container.innerHTML = `
+                    <div class="header-row">
+                        <input type="text" class="header-key" placeholder="键名">
+                        <input type="text" class="header-value" placeholder="值">
+                        <button class="remove-header-btn" onclick="removeHeader(this)">×</button>
+                    </div>
+                `;
+            } else {
+                Object.entries(headers).forEach(([key, value]) => {
+                    const row = document.createElement('div');
+                    row.className = 'header-row';
+                    row.innerHTML = `
+                        <input type="text" class="header-key" placeholder="键名" value="${escapeHtml(key)}">
+                        <input type="text" class="header-value" placeholder="值" value="${escapeHtml(value)}">
+                        <button class="remove-header-btn" onclick="removeHeader(this)">×</button>
+                    `;
+                    container.appendChild(row);
+                });
+            }
+
+            document.getElementById('routeModal').classList.add('show');
+        }
+
+        function closeRouteModal() {
+            document.getElementById('routeModal').classList.remove('show');
+        }
+
+        function addHeaderRow() {
+            const container = document.getElementById('headersContainer');
+            const row = document.createElement('div');
+            row.className = 'header-row';
+            row.innerHTML = `
+                <input type="text" class="header-key" placeholder="键名">
+                <input type="text" class="header-value" placeholder="值">
+                <button class="remove-header-btn" onclick="removeHeader(this)">×</button>
+            `;
+            container.appendChild(row);
+        }
+
+        function removeHeader(btn) {
+            const container = document.getElementById('headersContainer');
+            if (container.children.length > 1) {
+                btn.parentElement.remove();
+            }
+        }
+
+        async function saveRoute() {
+            const port = parseInt(document.getElementById('routePort').value);
+            const routeId = document.getElementById('routeId').value;
+            const method = document.getElementById('routeMethod').value;
+            const path = document.getElementById('routePath').value;
+            const statusCode = parseInt(document.getElementById('routeStatusCode').value);
+            const responseBody = document.getElementById('routeBody').value;
+
+            if (!path) {
+                alert('请输入接口路径');
+                return;
+            }
+
+            const headerRows = document.querySelectorAll('.header-row');
+            const headers = {};
+            headerRows.forEach(row => {
+                const key = row.querySelector('.header-key').value;
+                const value = row.querySelector('.header-value').value;
+                if (key) {
+                    headers[key] = value;
+                }
+            });
+
+            const data = {
+                method,
+                path,
+                statusCode,
+                responseBody,
+                headers
+            };
+
+            const url = routeId 
+                ? `${API_BASE}/ports/${port}/routes/${routeId}`
+                : `${API_BASE}/ports/${port}/routes`;
+            
+            const methodHttp = routeId ? 'PUT' : 'POST';
+
+            const response = await fetch(url, {
+                method: methodHttp,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (response.ok) {
+                closeRouteModal();
+                await renderPorts();
+            } else {
+                const error = await response.json();
+                alert(error.error || '保存接口失败');
+            }
+        }
+
+        async function deleteRoute(port, routeId) {
+            if (!confirm('确定要删除这个接口吗？')) {
+                return;
+            }
+
+            const response = await fetch(`${API_BASE}/ports/${port}/routes/${routeId}`, {
+                method: 'DELETE'
+            });
+
+            if (response.ok) {
+                await renderPorts();
+            } else {
+                alert('删除接口失败');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', renderPorts);
+    </script>
+</body>
+</html>
